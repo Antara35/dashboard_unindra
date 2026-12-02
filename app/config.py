@@ -1,4 +1,5 @@
 import os
+import ssl
 from dotenv import load_dotenv
 
 # Muat file .env dari root direktori proyek
@@ -23,6 +24,20 @@ def _build_database_uri() -> str:
     return f"mysql+pymysql://{db_user}:{db_password}@{db_host}:{db_port}/{db_name}?charset=utf8mb4"
 
 
+def _build_engine_options(uri: str) -> dict:
+    """Aktifkan TLS/SSL otomatis untuk Cloud MySQL (TiDB Cloud / Aiven)."""
+    opts: dict = {"pool_pre_ping": True, "pool_recycle": 280}
+    need_ssl = (
+        os.getenv("DB_SSL", "").lower() == "true"
+        or "tidbcloud.com" in uri
+        or "aivencloud.com" in uri
+    )
+    if need_ssl and "ssl_ca=" not in uri:
+        ctx = ssl.create_default_context()
+        opts["connect_args"] = {"ssl": ctx}
+    return opts
+
+
 class Config:
     """Konfigurasi Aplikasi Flask."""
     SECRET_KEY = os.getenv("SECRET_KEY", "unindra-sentiment-svm-secret-key-2026")
@@ -36,7 +51,7 @@ class Config:
 
     SQLALCHEMY_DATABASE_URI = _build_database_uri()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
-    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
+    SQLALCHEMY_ENGINE_OPTIONS = _build_engine_options(SQLALCHEMY_DATABASE_URI)
 
     # Konfigurasi Hybrid CORS & Cookie Session
     FRONTEND_ORIGINS = [
