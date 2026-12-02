@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+
+{% block title %}Data Testing — Sistem Analisis Sentimen UNINDRA{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+  <div>
+    <span class="page-category-badge">MACHINE LEARNING</span>
+    <h1 class="page-title"><i class="bi bi-card-checklist me-2 text-primary"></i>Data Testing</h1>
+    <p class="page-subtitle mb-0">Subset 20% data ulasan yang digunakan murni untuk menguji akurasi dan kinerja model SVM.</p>
+  </div>
+
+  <div class="d-flex gap-2 mt-2 mt-md-0">
+    {% if latest_run and latest_run.status == 'model_terlatih' %}
+      <a href="{{ url_for('klasifikasi.proses') }}" class="btn btn-primary btn-sm rounded-3 px-3 fw-semibold" style="background-color: #1e40af; border-color: #1e40af;">
+        <i class="bi bi-play-circle-fill me-1"></i> Buka Proses Klasifikasi
+      </a>
+    {% elif latest_run and latest_run.status == 'selesai' %}
+      <a href="{{ url_for('klasifikasi.hasil') }}" class="btn btn-outline-primary btn-sm rounded-3 px-3 fw-semibold">
+        <i class="bi bi-award me-1"></i> Lihat Evaluasi Lengkap
+      </a>
+    {% endif %}
+  </div>
+</div>
+
+<!-- 4 KARTU KPI -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-title">Total Data Testing</div>
+      <div class="kpi-value">{{ total_test }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-title">Proporsi Terhadap Seluruh Data</div>
+      <div class="kpi-value text-info">{{ ratio_pct }}%</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-title">Positif / Netral / Negatif</div>
+      <div class="kpi-value text-dark fs-4">
+        <span class="text-success">{{ test_dist.Positif }}</span> /
+        <span class="text-warning">{{ test_dist.Netral }}</span> /
+        <span class="text-danger">{{ test_dist.Negatif }}</span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-title">Status Pengujian</div>
+      <div class="kpi-value fs-5">
+        {% if latest_run and latest_run.status == 'selesai' %}
+          <span class="text-success"><i class="bi bi-check-circle-fill me-1"></i>Selesai Diuji</span>
+        {% elif latest_run and latest_run.status == 'model_terlatih' %}
+          <span class="text-primary"><i class="bi bi-clock-fill me-1"></i>Siap Diuji</span>
+        {% else %}
+          <span class="text-muted"><i class="bi bi-dash-circle me-1"></i>Belum Siap</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SEARCH BAR -->
+<div class="custom-card mb-3 p-3">
+  <form method="GET" action="{{ url_for('klasifikasi.data_testing') }}" class="row g-2 align-items-center">
+    <div class="col-12 col-md-6">
+      <div class="input-group input-group-sm">
+        <span class="input-group-text bg-light text-muted"><i class="bi bi-search"></i></span>
+        <input type="text" class="form-control" name="search" value="{{ search }}" placeholder="Cari nama atau teks data uji...">
+      </div>
+    </div>
+    <div class="col-6 col-md-2">
+      <button type="submit" class="btn btn-primary btn-sm w-100">Cari</button>
+    </div>
+    <div class="col-6 col-md-2">
+      <a href="{{ url_for('klasifikasi.data_testing') }}" class="btn btn-outline-secondary btn-sm w-100">Reset</a>
+    </div>
+  </form>
+</div>
+
+<!-- TABEL DATA UJI -->
+<div class="custom-card p-0 overflow-hidden">
+  <div class="table-responsive">
+    <table class="table-clean">
+      <thead>
+        <tr>
+          <th style="width: 50px;">No</th>
+          <th style="width: 150px;">Nama</th>
+          <th style="width: 100px;">Kampus</th>
+          <th>Ulasan Asli</th>
+          <th>Ulasan Bersih</th>
+          <th style="width: 110px;">Label Aktual</th>
+          {% if latest_run and latest_run.status == 'selesai' %}
+            <th style="width: 120px;">Prediksi SVM</th>
+            <th style="width: 80px;" class="text-center">Status</th>
+          {% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% if test_reviews %}
+          {% for rev, hk in test_reviews %}
+          <tr>
+            <td class="text-muted small">{{ (pagination.page - 1) * pagination.per_page + loop.index }}</td>
+            <td class="fw-semibold text-truncate" style="max-width: 150px;" title="{{ rev.nama }}">{{ rev.nama }}</td>
+            <td><span class="badge bg-light text-dark border">{{ rev.kampus }}</span></td>
+            <td class="small text-secondary" style="max-width: 230px;">
+              <div class="text-truncate" title="{{ rev.ulasan_asli }}">{{ rev.ulasan_asli }}</div>
+            </td>
+            <td class="small" style="max-width: 230px;">
+              <div class="text-truncate text-dark font-monospace" title="{{ rev.ulasan_bersih }}">{{ rev.ulasan_bersih }}</div>
+            </td>
+            <td>
+              {% if hk.label_aktual == 'Positif' %}
+                <span class="badge-positif">Positif</span>
+              {% elif hk.label_aktual == 'Netral' %}
+                <span class="badge-netral">Netral</span>
+              {% elif hk.label_aktual == 'Negatif' %}
+                <span class="badge-negatif">Negatif</span>
+              {% endif %}
+            </td>
+            {% if latest_run and latest_run.status == 'selesai' %}
+              <td>
+                {% if hk.label_prediksi == 'Positif' %}
+                  <span class="badge-positif">Positif</span>
+                {% elif hk.label_prediksi == 'Netral' %}
+                  <span class="badge-netral">Netral</span>
+                {% elif hk.label_prediksi == 'Negatif' %}
+                  <span class="badge-negatif">Negatif</span>
+                {% else %}
+                  <span class="badge bg-secondary">-</span>
+                {% endif %}
+              </td>
+              <td class="text-center">
+                {% if hk.label_aktual == hk.label_prediksi %}
+                  <span class="badge-correct" title="Prediksi Benar"><i class="bi bi-check-lg"></i></span>
+                {% else %}
+                  <span class="badge-incorrect" title="Prediksi Salah"><i class="bi bi-x-lg"></i></span>
+                {% endif %}
+              </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td colspan="8" class="text-center py-5 text-muted">
+              <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+              Belum ada data testing. Jalankan Proses Data di menu Data Ulasan.
+            </td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if pagination and pagination.pages > 1 %}
+  <div class="p-3 border-top d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <small class="text-muted">
+      Menampilkan {{ (pagination.page - 1) * pagination.per_page + 1 }} - {{ [pagination.page * pagination.per_page, pagination.total]|min }} dari {{ pagination.total }} data uji
+    </small>
+    <nav>
+      <ul class="pagination pagination-sm mb-0">
+        <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+          <a class="page-link" href="{{ url_for('klasifikasi.data_testing', page=pagination.prev_num, search=search) }}">Sebelumnya</a>
+        </li>
+        {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+          {% if p %}
+            <li class="page-item {% if p == pagination.page %}active{% endif %}">
+              <a class="page-link" href="{{ url_for('klasifikasi.data_testing', page=p, search=search) }}">{{ p }}</a>
+            </li>
+          {% else %}
+            <li class="page-item disabled"><span class="page-link">…</span></li>
+          {% endif %}
+        {% endfor %}
+        <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+          <a class="page-link" href="{{ url_for('klasifikasi.data_testing', page=pagination.next_num, search=search) }}">Selanjutnya</a>
+        </li>
+      </ul>
+    </nav>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

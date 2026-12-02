@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+
+{% block title %}Proses Klasifikasi — Sistem Analisis Sentimen UNINDRA{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+  <div>
+    <span class="page-category-badge">MACHINE LEARNING</span>
+    <h1 class="page-title"><i class="bi bi-cpu me-2 text-primary"></i>Proses Klasifikasi</h1>
+    <p class="page-subtitle mb-0">Jalankan pengujian data uji, evaluasi matriks performa (Accuracy, F1, CM), dan 10-Fold Cross Validation.</p>
+  </div>
+</div>
+
+<!-- STEP TIMELINE (3 TAHAP PRD v2) -->
+<div class="custom-card p-4 mb-4">
+  <h6 class="fw-bold mb-4 text-center">Status Alur Tiga Tahap Klasifikasi</h6>
+  
+  <div class="step-timeline">
+    <!-- Step 1 -->
+    {% set is_step1_done = latest_run and latest_run.status in ['data_siap', 'model_terlatih', 'selesai'] %}
+    <div class="step-item {% if is_step1_done %}completed{% else %}active{% endif %}">
+      <div class="step-circle">
+        {% if is_step1_done %}<i class="bi bi-check-lg"></i>{% else %}1{% endif %}
+      </div>
+      <div class="step-title">1. Proses Data</div>
+      <div class="step-desc">Preprocessing & Split 80:20</div>
+      {% if is_step1_done %}
+        <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill mt-1 small">Selesai</span>
+      {% else %}
+        <a href="{{ url_for('reviews.index') }}" class="btn btn-outline-primary btn-sm py-0 px-2 mt-1 small">Jalankan</a>
+      {% endif %}
+    </div>
+
+    <!-- Step 2 -->
+    {% set is_step2_done = latest_run and latest_run.status in ['model_terlatih', 'selesai'] %}
+    <div class="step-item {% if is_step2_done %}completed{% elif latest_run and latest_run.status == 'data_siap' %}active{% endif %}">
+      <div class="step-circle">
+        {% if is_step2_done %}<i class="bi bi-check-lg"></i>{% else %}2{% endif %}
+      </div>
+      <div class="step-title">2. Latih Model</div>
+      <div class="step-desc">Fit TF-IDF & Pelatihan SVM</div>
+      {% if is_step2_done %}
+        <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill mt-1 small">Selesai</span>
+      {% elif latest_run and latest_run.status == 'data_siap' %}
+        <a href="{{ url_for('klasifikasi.data_training') }}" class="btn btn-outline-primary btn-sm py-0 px-2 mt-1 small">Jalankan</a>
+      {% else %}
+        <span class="badge bg-light text-muted border rounded-pill mt-1 small">Menunggu Step 1</span>
+      {% endif %}
+    </div>
+
+    <!-- Step 3 -->
+    {% set is_step3_done = latest_run and latest_run.status == 'selesai' %}
+    <div class="step-item {% if is_step3_done %}completed{% elif latest_run and latest_run.status == 'model_terlatih' %}active{% endif %}">
+      <div class="step-circle">
+        {% if is_step3_done %}<i class="bi bi-check-lg"></i>{% else %}3{% endif %}
+      </div>
+      <div class="step-title">3. Mulai Klasifikasi</div>
+      <div class="step-desc">Pengujian, Evaluasi & 10-Fold CV</div>
+      {% if is_step3_done %}
+        <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill mt-1 small">Selesai</span>
+      {% elif latest_run and latest_run.status == 'model_terlatih' %}
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill mt-1 small">Siap Dijalankan</span>
+      {% else %}
+        <span class="badge bg-light text-muted border rounded-pill mt-1 small">Menunggu Step 2</span>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- KARTU UTAMA: EKSEKUSI KLASIFIKASI -->
+<div class="row g-4">
+  <div class="col-12 col-lg-7">
+    <div class="custom-card p-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-play-circle me-2 text-primary"></i>Eksekusi Tahap 3 (Mulai Klasifikasi)</h6>
+      <p class="text-secondary small mb-4">
+        Saat Anda menekan tombol di bawah, sistem akan mengeksekusi pipeline machine learning secara otomatis:
+      </p>
+
+      <ul class="list-unstyled small text-secondary mb-4">
+        <li class="d-flex align-items-start gap-2 mb-2">
+          <i class="bi bi-check2-circle text-primary fs-6 mt-1"></i>
+          <div><b>Prediksi Data Uji:</b> Menguji model SVM terhadap 429 ulasan data uji independen.</div>
+        </li>
+        <li class="d-flex align-items-start gap-2 mb-2">
+          <i class="bi bi-check2-circle text-primary fs-6 mt-1"></i>
+          <div><b>Evaluasi Metrik:</b> Menghitung Akurasi, Macro Precision, Macro Recall, Macro F1, dan Confusion Matrix murni dari data uji.</div>
+        </li>
+        <li class="d-flex align-items-start gap-2 mb-2">
+          <i class="bi bi-check2-circle text-primary fs-6 mt-1"></i>
+          <div><b>10-Fold Cross Validation:</b> Menjalankan validasi silang 10 lipatan menggunakan Pipeline tanpa data leakage.</div>
+        </li>
+        <li class="d-flex align-items-start gap-2 mb-2">
+          <i class="bi bi-check2-circle text-primary fs-6 mt-1"></i>
+          <div><b>Inferensi Seluruh Ulasan:</b> Memprediksi seluruh 2.142 ulasan untuk mengisi <code>label_prediksi</code> pada Dashboard.</div>
+        </li>
+      </ul>
+
+      <!-- TOMBOL 3: MULAI KLASIFIKASI -->
+      {% set can_classify = latest_run and latest_run.status in ['model_terlatih', 'selesai'] %}
+      <div class="d-grid gap-2">
+        <button type="button" class="btn btn-primary py-2 fw-semibold rounded-3" id="btnMulaiKlasifikasi"
+          {% if not can_classify %}
+            disabled data-bs-toggle="tooltip" data-bs-placement="bottom" title="Model belum dilatih. Silakan jalankan Latih Model di menu Data Training terlebih dahulu."
+          {% endif %}
+          style="background-color: #1e40af; border-color: #1e40af;">
+          <i class="bi bi-play-fill fs-5 me-1 align-middle"></i>
+          {% if latest_run and latest_run.status == 'selesai' %}Jalankan Ulang Klasifikasi{% else %}Mulai Proses Klasifikasi{% endif %}
+        </button>
+      </div>
+
+      {% if not can_classify %}
+        <div class="alert alert-warning py-2 px-3 rounded-3 small mt-3 mb-0">
+          <i class="bi bi-lock-fill me-1"></i>
+          Tombol ini masih terkunci. Anda harus melatih model terlebih dahulu di menu <a href="{{ url_for('klasifikasi.data_training') }}" class="fw-bold">Data Training</a>.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-5">
+    <div class="custom-card p-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-shield-check me-2 text-success"></i>Kaidah Ilmiah (PRD v2)</h6>
+      <div class="small text-secondary">
+        <div class="mb-3 p-2 bg-light rounded-3">
+          <span class="fw-bold text-dark d-block">1. Bebas Data Leakage</span>
+          TF-IDF hanya di-fit pada data latih. Data uji hanya di-transform untuk menjaga validitas evaluasi.
+        </div>
+        <div class="mb-3 p-2 bg-light rounded-3">
+          <span class="fw-bold text-dark d-block">2. Evaluasi Murni Data Uji</span>
+          Akurasi (85,08%) dan F1 (75,80%) dihitung murni dari 429 data uji yang belum pernah dilihat model saat pelatihan.
+        </div>
+        <div class="p-2 bg-light rounded-3">
+          <span class="fw-bold text-dark d-block">3. Otomatisasi Dashboard</span>
+          Setelah selesai, sistem secara otomatis mengalihkan (redirect) Anda ke halaman Hasil Klasifikasi.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL PROGRESS MULAI KLASIFIKASI (TOMBOL 3) -->
+<div class="modal fade" id="modalMulaiKlasifikasi" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content rounded-4 border-0 shadow">
+      <div class="modal-header border-bottom">
+        <h6 class="modal-title fw-bold"><i class="bi bi-cpu-fill me-2 text-primary"></i>Sedang Menjalankan Klasifikasi</h6>
+      </div>
+      <div class="modal-body p-4">
+        <p class="small text-muted mb-2" id="klasifikasiMessage">Memuat model SVM dan data uji...</p>
+        <div class="progress mb-2" style="height: 14px;">
+          <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary" id="klasifikasiBar" role="progressbar" style="width: 0%;">0%</div>
+        </div>
+        <small class="text-secondary fst-italic">Mohon tunggu, proses mencakup pengujian 429 data uji, 10-Fold CV, dan inferensi seluruh data.</small>
+      </div>
+      <div class="modal-footer border-top bg-light">
+        <span class="small text-muted me-auto"><i class="bi bi-arrow-repeat spin me-1"></i>Sedang memproses...</span>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const btnMulai = document.getElementById('btnMulaiKlasifikasi');
+  if (!btnMulai) return;
+
+  const modalEl = document.getElementById('modalMulaiKlasifikasi');
+  const modalKlasifikasi = new bootstrap.Modal(modalEl);
+
+  btnMulai.addEventListener('click', async function () {
+    document.getElementById('klasifikasiBar').style.width = '0%';
+    document.getElementById('klasifikasiBar').textContent = '0%';
+    document.getElementById('klasifikasiMessage').textContent = 'Memulai proses klasifikasi...';
+    modalKlasifikasi.show();
+
+    try {
+      const resp = await fetch('{{ url_for("klasifikasi.trigger_mulai_klasifikasi") }}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      const data = await resp.json();
+
+      if (!data.success) {
+        alert(data.message || 'Gagal memulai klasifikasi.');
+        modalKlasifikasi.hide();
+        return;
+      }
+
+      // Mulai polling status
+      pollTaskStatus(
+        data.task_id,
+        (st) => {
+          document.getElementById('klasifikasiBar').style.width = st.percent + '%';
+          document.getElementById('klasifikasiBar').textContent = st.percent + '%';
+          document.getElementById('klasifikasiMessage').textContent = st.message;
+        },
+        (st) => {
+          document.getElementById('klasifikasiBar').style.width = '100%';
+          document.getElementById('klasifikasiBar').textContent = '100%';
+          document.getElementById('klasifikasiMessage').textContent = 'Selesai! Mengarahkan ke Hasil Klasifikasi...';
+          
+          // Redirect otomatis ke Halaman Hasil Klasifikasi
+          setTimeout(() => {
+            window.location.href = (st.result && st.result.redirect_url) ? st.result.redirect_url : '{{ url_for("klasifikasi.hasil") }}';
+          }, 800);
+        },
+        (st) => {
+          alert('Terjadi kesalahan: ' + (st.error || st.message));
+          modalKlasifikasi.hide();
+        }
+      );
+
+    } catch (e) {
+      alert('Koneksi gagal: ' + e);
+      modalKlasifikasi.hide();
+    }
+  });
+});
+</script>
+{% endblock %}

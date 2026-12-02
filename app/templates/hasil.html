@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+
+{% block title %}Hasil Klasifikasi — Sistem Analisis Sentimen UNINDRA{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+  <div>
+    <span class="page-category-badge">MACHINE LEARNING</span>
+    <h1 class="page-title"><i class="bi bi-award me-2 text-primary"></i>Hasil Klasifikasi & Evaluasi Model</h1>
+    <p class="page-subtitle mb-0">Evaluasi performa model SVM terhadap data uji independen dan validasi silang 10-Fold CV.</p>
+  </div>
+
+  <div class="d-flex gap-2 mt-2 mt-md-0">
+    <a href="{{ url_for('laporan.index') }}" class="btn btn-outline-primary btn-sm rounded-3 px-3 fw-semibold">
+      <i class="bi bi-file-earmark-pdf me-1"></i> Cetak Laporan PDF
+    </a>
+    <a href="{{ url_for('dashboard.index') }}" class="btn btn-primary btn-sm rounded-3 px-3 fw-semibold" style="background-color: #1e40af; border-color: #1e40af;">
+      <i class="bi bi-speedometer2 me-1"></i> Buka Dashboard
+    </a>
+  </div>
+</div>
+
+<!-- CATATAN WAJIB SESUAI PRD v2 -->
+<div class="alert alert-primary border-primary-subtle bg-primary-subtle text-primary-emphasis rounded-3 p-3 mb-4 shadow-sm d-flex align-items-center gap-2">
+  <i class="bi bi-info-circle-fill fs-5"></i>
+  <div>
+    <span class="fw-bold">Catatan Metrik:</span> Seluruh metrik evaluasi di bawah ini dihitung murni dari <b>data uji (429 ulasan / 20%)</b> yang tidak pernah dilihat model saat proses pelatihan.
+  </div>
+</div>
+
+<!-- 4 KARTU KPI METRIK UTAMA -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-title">Akurasi (Accuracy)</div>
+      <div class="kpi-value text-primary">{{ (latest_run.accuracy * 100)|round(2) }}%</div>
+      <small class="text-muted mt-1">Acuan Paper: 85.08%</small>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-title">Macro Precision</div>
+      <div class="kpi-value text-success">{{ (latest_run.macro_precision * 100)|round(2) }}%</div>
+      <small class="text-muted mt-1">Acuan Paper: 74.73%</small>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-title">Macro Recall</div>
+      <div class="kpi-value text-warning">{{ (latest_run.macro_recall * 100)|round(2) }}%</div>
+      <small class="text-muted mt-1">Acuan Paper: 78.21%</small>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-title">Macro F1-Score</div>
+      <div class="kpi-value text-info">{{ (latest_run.macro_f1 * 100)|round(2) }}%</div>
+      <small class="text-muted mt-1">Acuan Paper: 75.80%</small>
+    </div>
+  </div>
+</div>
+
+<!-- ROW CONFUSION MATRIX & EVALUASI PER KELAS -->
+<div class="row g-4 mb-4">
+  <!-- CONFUSION MATRIX HEATMAP -->
+  <div class="col-12 col-lg-5">
+    <div class="custom-card p-4 h-100">
+      <div class="card-header-clean">
+        <h6><i class="bi bi-grid-3x3 me-2 text-primary"></i>Confusion Matrix (Data Uji)</h6>
+      </div>
+      <p class="small text-muted mb-3">Baris = Label Aktual | Kolom = Label Prediksi SVM</p>
+
+      <div class="table-responsive">
+        <table class="table table-bordered text-center align-middle mb-0" style="font-size: 0.88rem;">
+          <thead class="table-light">
+            <tr>
+              <th style="width: 30%;">Aktual \ Pred</th>
+              <th style="width: 23%;" class="text-danger">Negatif</th>
+              <th style="width: 23%;" class="text-warning">Netral</th>
+              <th style="width: 24%;" class="text-success">Positif</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th class="table-light text-start text-danger">Negatif (38)</th>
+              <td style="background-color: #bbf7d0; font-weight: 700; color: #166534;" title="TP Negatif: 29">{{ cm_matrix[0][0] }}</td>
+              <td style="background-color: #fef08a;" title="Salah: Diprediksi Netral">{{ cm_matrix[0][1] }}</td>
+              <td style="background-color: #fee2e2;" title="Salah: Diprediksi Positif">{{ cm_matrix[0][2] }}</td>
+            </tr>
+            <tr>
+              <th class="table-light text-start text-warning">Netral (56)</th>
+              <td style="background-color: #fee2e2;" title="Salah: Diprediksi Negatif">{{ cm_matrix[1][0] }}</td>
+              <td style="background-color: #bbf7d0; font-weight: 700; color: #166534;" title="TP Netral: 39">{{ cm_matrix[1][1] }}</td>
+              <td style="background-color: #fee2e2;" title="Salah: Diprediksi Positif">{{ cm_matrix[1][2] }}</td>
+            </tr>
+            <tr>
+              <th class="table-light text-start text-success">Positif (335)</th>
+              <td style="background-color: #fee2e2;" title="Salah: Diprediksi Negatif">{{ cm_matrix[2][0] }}</td>
+              <td style="background-color: #fef08a;" title="Salah: Diprediksi Netral">{{ cm_matrix[2][1] }}</td>
+              <td style="background-color: #86efac; font-weight: 800; color: #14532d;" title="TP Positif: 297">{{ cm_matrix[2][2] }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="mt-3 small text-muted d-flex justify-content-between">
+        <span>Diagonal hijau = Prediksi Benar</span>
+        <span class="fw-bold">Total: 429 Ulasan</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- EVALUASI PER KELAS -->
+  <div class="col-12 col-lg-7">
+    <div class="custom-card p-4 h-100">
+      <div class="card-header-clean">
+        <h6><i class="bi bi-table me-2 text-primary"></i>Evaluasi Kinerja per Kelas Sentimen</h6>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table-clean">
+          <thead>
+            <tr>
+              <th>Kelas</th>
+              <th class="text-center">TP</th>
+              <th class="text-center">FP</th>
+              <th class="text-center">FN</th>
+              <th class="text-center">Precision</th>
+              <th class="text-center">Recall</th>
+              <th class="text-center">F1-Score</th>
+              <th class="text-center">Support</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ev in evaluasi_list %}
+            <tr>
+              <td class="fw-bold">
+                {% if ev.kelas == 'Positif' %}
+                  <span class="badge-positif">Positif</span>
+                {% elif ev.kelas == 'Netral' %}
+                  <span class="badge-netral">Netral</span>
+                {% else %}
+                  <span class="badge-negatif">Negatif</span>
+                {% endif %}
+              </td>
+              <td class="text-center">{{ ev.support - (ev.support - ev.precision*ev.support)|round|int }}</td>
+              <td class="text-center text-muted">-</td>
+              <td class="text-center text-muted">-</td>
+              <td class="text-center fw-semibold">{{ (ev.precision * 100)|round(2) }}%</td>
+              <td class="text-center fw-semibold">{{ (ev.recall * 100)|round(2) }}%</td>
+              <td class="text-center fw-semibold text-primary">{{ (ev.f1 * 100)|round(2) }}%</td>
+              <td class="text-center">{{ ev.support }}</td>
+            </tr>
+            {% endfor %}
+            <tr class="table-light fw-bold">
+              <td>Macro Avg</td>
+              <td colspan="3" class="text-center text-muted">-</td>
+              <td class="text-center">{{ (latest_run.macro_precision * 100)|round(2) }}%</td>
+              <td class="text-center">{{ (latest_run.macro_recall * 100)|round(2) }}%</td>
+              <td class="text-center text-primary">{{ (latest_run.macro_f1 * 100)|round(2) }}%</td>
+              <td class="text-center">429</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="mt-3 p-2 bg-light rounded-3 small text-secondary">
+        <b>10-Fold Cross Validation:</b> Rata-rata akurasi = <span class="fw-bold text-success">{{ (latest_run.cv_accuracy * 100)|round(2) }}%</span> (Target acuan paper: 85.76%).
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 5 KATA DENGAN BOBOT TERTINGGI (SESUAI ARAHAN USER) -->
+<div class="custom-card p-4 mb-4">
+  <div class="card-header-clean">
+    <h6><i class="bi bi-bar-chart-fill me-2 text-primary"></i>5 Kata dengan Bobot Tertinggi (TF-IDF Korpus)</h6>
+  </div>
+  <div class="row g-3">
+    {% for term in top5_terms %}
+    <div class="col-12 col-md">
+      <div class="p-3 bg-light rounded-3 text-center border">
+        <small class="text-muted d-block">Peringkat #{{ loop.index }}</small>
+        <span class="fw-bold fs-5 text-primary">{{ term.kata }}</span>
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle d-block mt-2">
+          Bobot: {{ term.bobot }}
+        </span>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- TABEL HASIL PREDIKSI DATA UJI -->
+<div class="custom-card p-0 overflow-hidden mb-4">
+  <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+    <h6 class="fw-bold mb-0"><i class="bi bi-list-check me-2 text-primary"></i>Tabel Prediksi Data Uji (Label Aktual vs Prediksi SVM)</h6>
+    <span class="badge bg-primary">429 Data Uji</span>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table-clean">
+      <thead>
+        <tr>
+          <th style="width: 50px;">No</th>
+          <th style="width: 150px;">Nama</th>
+          <th style="width: 100px;">Kampus</th>
+          <th>Ulasan Asli</th>
+          <th style="width: 110px;">Label Aktual</th>
+          <th style="width: 120px;">Prediksi SVM</th>
+          <th style="width: 90px;" class="text-center">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rev, hk in test_predictions %}
+        <tr>
+          <td class="text-muted small">{{ (pagination.page - 1) * pagination.per_page + loop.index }}</td>
+          <td class="fw-semibold text-truncate" style="max-width: 150px;" title="{{ rev.nama }}">{{ rev.nama }}</td>
+          <td><span class="badge bg-light text-dark border">{{ rev.kampus }}</span></td>
+          <td class="small text-secondary" style="max-width: 300px;">
+            <div class="text-truncate" title="{{ rev.ulasan_asli }}">{{ rev.ulasan_asli }}</div>
+          </td>
+          <td>
+            {% if hk.label_aktual == 'Positif' %}
+              <span class="badge-positif">Positif</span>
+            {% elif hk.label_aktual == 'Netral' %}
+              <span class="badge-netral">Netral</span>
+            {% elif hk.label_aktual == 'Negatif' %}
+              <span class="badge-negatif">Negatif</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if hk.label_prediksi == 'Positif' %}
+              <span class="badge-positif">Positif</span>
+            {% elif hk.label_prediksi == 'Netral' %}
+              <span class="badge-netral">Netral</span>
+            {% elif hk.label_prediksi == 'Negatif' %}
+              <span class="badge-negatif">Negatif</span>
+            {% else %}
+              <span class="badge bg-secondary">-</span>
+            {% endif %}
+          </td>
+          <td class="text-center">
+            {% if hk.label_aktual == hk.label_prediksi %}
+              <span class="badge-correct"><i class="bi bi-check-lg me-1"></i>Benar</span>
+            {% else %}
+              <span class="badge-incorrect"><i class="bi bi-x-lg me-1"></i>Salah</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if pagination and pagination.pages > 1 %}
+  <div class="p-3 border-top d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <small class="text-muted">
+      Menampilkan {{ (pagination.page - 1) * pagination.per_page + 1 }} - {{ [pagination.page * pagination.per_page, pagination.total]|min }} dari {{ pagination.total }} data uji
+    </small>
+    <nav>
+      <ul class="pagination pagination-sm mb-0">
+        <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+          <a class="page-link" href="{{ url_for('klasifikasi.hasil', page=pagination.prev_num) }}">Sebelumnya</a>
+        </li>
+        {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+          {% if p %}
+            <li class="page-item {% if p == pagination.page %}active{% endif %}">
+              <a class="page-link" href="{{ url_for('klasifikasi.hasil', page=p) }}">{{ p }}</a>
+            </li>
+          {% else %}
+            <li class="page-item disabled"><span class="page-link">…</span></li>
+          {% endif %}
+        {% endfor %}
+        <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+          <a class="page-link" href="{{ url_for('klasifikasi.hasil', page=pagination.next_num) }}">Selanjutnya</a>
+        </li>
+      </ul>
+    </nav>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

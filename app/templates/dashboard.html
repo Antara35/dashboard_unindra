@@ -1,0 +1,422 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard Analisis Sentimen — UNINDRA Google Maps{% endblock %}
+
+{% block content %}
+<!-- HEADER DASHBOARD LOOKER STUDIO STYLE -->
+<div class="custom-card p-3 mb-3 border text-center shadow-sm">
+  <div class="d-flex align-items-center justify-content-center gap-3 flex-wrap">
+    <img src="{{ url_for('static', filename='img/unindra_logo.png') }}" alt="Logo UNINDRA" style="height: 52px;">
+    <div>
+      <h5 class="fw-bold text-dark mb-1">
+        Dashboard Analisis Sentimen Ulasan Pengguna Google Maps Universitas Indraprasta PGRI
+      </h5>
+      <h6 class="text-primary fw-bold mb-0">
+        {{ kampus_filter if kampus_filter else 'Semua Kampus (Kampus A & Kampus B)' }}
+      </h6>
+    </div>
+  </div>
+  <div class="mt-2">
+    <span class="badge bg-light text-secondary border small">
+      <i class="bi bi-info-circle me-1"></i> Sentimen merupakan hasil prediksi model Support Vector Machine (SVM).
+    </span>
+  </div>
+</div>
+
+<!-- FILTER BAR -->
+<div class="custom-card p-3 mb-4">
+  <form method="GET" action="{{ url_for('dashboard.index') }}" class="row g-2 align-items-center">
+    <div class="col-12 col-md-2">
+      <span class="badge bg-primary w-100 py-2 fw-semibold"><i class="bi bi-funnel-fill me-1"></i> FILTER DATA</span>
+    </div>
+    <div class="col-6 col-md-2">
+      <select name="kampus" class="form-select form-select-sm">
+        <option value="">Semua Kampus</option>
+        <option value="Kampus A" {% if kampus_filter=='Kampus A' %}selected{% endif %}>Kampus A</option>
+        <option value="Kampus B" {% if kampus_filter=='Kampus B' %}selected{% endif %}>Kampus B</option>
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <select name="sentiment" class="form-select form-select-sm">
+        <option value="">Semua Sentimen</option>
+        <option value="Positif" {% if sentiment_filter=='Positif' %}selected{% endif %}>Positif</option>
+        <option value="Netral" {% if sentiment_filter=='Netral' %}selected{% endif %}>Netral</option>
+        <option value="Negatif" {% if sentiment_filter=='Negatif' %}selected{% endif %}>Negatif</option>
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <select name="stars" class="form-select form-select-sm">
+        <option value="">Semua Bintang</option>
+        <option value="5" {% if stars_filter=='5' %}selected{% endif %}>⭐ 5 Bintang</option>
+        <option value="4" {% if stars_filter=='4' %}selected{% endif %}>⭐ 4 Bintang</option>
+        <option value="3" {% if stars_filter=='3' %}selected{% endif %}>⭐ 3 Bintang</option>
+        <option value="2" {% if stars_filter=='2' %}selected{% endif %}>⭐ 2 Bintang</option>
+        <option value="1" {% if stars_filter=='1' %}selected{% endif %}>⭐ 1 Bintang</option>
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <input type="date" class="form-control form-control-sm" name="start_date" value="{{ start_date }}"
+        placeholder="Tanggal Mulai">
+    </div>
+    <div class="col-12 col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Terapkan</button>
+      <a href="{{ url_for('dashboard.index') }}" class="btn btn-outline-secondary btn-sm" title="Reset filter"><i
+          class="bi bi-arrow-counterclockwise"></i></a>
+    </div>
+  </form>
+</div>
+
+{% if not has_results %}
+<!-- EMPTY STATE SEBELUM KLASIFIKASI SELESAI (SESUAI PRD v2) -->
+<div class="custom-card p-5 text-center my-4">
+  <div class="py-4">
+    <i class="bi bi-bar-chart-steps text-muted" style="font-size: 3.5rem;"></i>
+    <h5 class="fw-bold text-dark mt-3">Belum Ada Hasil Klasifikasi</h5>
+    <p class="text-secondary small max-w-md mx-auto mb-4" style="max-width: 480px;">
+      Dashboard analitik memerlukan hasil prediksi model SVM pada seluruh ulasan. Silakan jalankan alur pada menu
+      Klasifikasi untuk menghasilkan prediksi.
+    </p>
+    {% if total_raw > 0 %}
+    <a href="{{ url_for('klasifikasi.proses') }}" class="btn btn-primary px-4 py-2 rounded-3 fw-semibold">
+      <i class="bi bi-cpu me-1"></i> Buka Menu Klasifikasi
+    </a>
+    {% else %}
+    <a href="{{ url_for('reviews.index') }}" class="btn btn-primary px-4 py-2 rounded-3 fw-semibold">
+      <i class="bi bi-file-earmark-spreadsheet me-1"></i> Impor Data Ulasan
+    </a>
+    {% endif %}
+  </div>
+</div>
+
+{% else %}
+<!-- KONTEN DASHBOARD AKTIF (HASIL SVM) -->
+
+<!-- 5 KARTU KPI -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md">
+    <div class="kpi-card">
+      <div class="kpi-title">Total Review</div>
+      <div class="kpi-value">{{ total_reviews }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md">
+    <div class="kpi-card">
+      <div class="kpi-title">Rata-rata Rating</div>
+      <div class="kpi-value text-primary">{{ avg_stars }} <span class="fs-6 text-warning">★</span></div>
+    </div>
+  </div>
+  <div class="col-6 col-md">
+    <div class="kpi-card">
+      <div class="kpi-title">Sentimen Positif</div>
+      <div class="kpi-value positive">{{ count_positif }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md">
+    <div class="kpi-card">
+      <div class="kpi-title">Sentimen Netral</div>
+      <div class="kpi-value neutral">{{ count_netral }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md">
+    <div class="kpi-card">
+      <div class="kpi-title">Sentimen Negatif</div>
+      <div class="kpi-value negative">{{ count_negatif }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- ROW DONUTS & TREND CHART -->
+<div class="row g-4 mb-4">
+  <!-- 2 DONUT CHARTS -->
+  <div class="col-12 col-lg-6">
+    <div class="custom-card p-4 h-100">
+      <div class="card-header-clean">
+        <h6><i class="bi bi-pie-chart-fill me-2 text-primary"></i>Distribusi Sentimen & Rating Bintang</h6>
+      </div>
+      <div class="row g-2 align-items-center">
+        <div class="col-6 text-center">
+          <small class="fw-bold text-muted d-block mb-2">Sentimen Ulasan</small>
+          <div style="height: 220px; position: relative;">
+            <canvas id="donutSentimentChart" data-labels='{{ sentiment_chart_data.labels | tojson }}'
+              data-counts='{{ sentiment_chart_data.counts | tojson }}'></canvas>
+          </div>
+        </div>
+        <div class="col-6 text-center">
+          <small class="fw-bold text-muted d-block mb-2">Rating Bintang</small>
+          <div style="height: 220px; position: relative;">
+            <canvas id="donutStarsChart" data-labels='{{ stars_chart_data.labels | tojson }}'
+              data-counts='{{ stars_chart_data.counts | tojson }}'></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LINE CHART: TREN WAKTU -->
+  <div class="col-12 col-lg-6">
+    <div class="custom-card p-4 h-100">
+      <div class="card-header-clean">
+        <h6><i class="bi bi-graph-up me-2 text-primary"></i>Tren Review dari Waktu ke Waktu</h6>
+      </div>
+      <div style="height: 240px; position: relative;">
+        <canvas id="trendLineChart" data-labels='{{ trend_labels | tojson }}'
+          data-counts='{{ trend_counts | tojson }}'></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ROW BAR CHART 5 KATA & WORD CLOUDS -->
+<div class="row g-4 mb-4">
+  <!-- 5 KATA DENGAN BOBOT TERTINGGI (SESUAI ARAHAN USER) -->
+  <div class="col-12 col-lg-4">
+    <div class="custom-card p-4 h-100">
+      <div class="card-header-clean">
+        <h6><i class="bi bi-bar-chart-steps me-2 text-primary"></i>5 Kata dengan Bobot Tertinggi</h6>
+      </div>
+      <p class="small text-muted mb-2">Rata-rata bobot TF-IDF tertinggi pada korpus</p>
+      <div style="height: 240px; position: relative;">
+        <canvas id="top5BarChart" data-labels='{{ bar_labels | tojson }}'
+          data-weights='{{ bar_weights | tojson }}'></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- WORD CLOUD POSITIF -->
+  <div class="col-12 col-md-6 col-lg-4">
+    <div class="custom-card p-3 h-100 text-center">
+      <div class="card-header-clean text-start">
+        <h6 class="text-success"><i class="bi bi-cloud-check-fill me-2"></i>Word Cloud Sentimen Positif</h6>
+      </div>
+      <img src="{{ url_for('static', filename='wordcloud/wordcloud_positif.png') }}" class="img-fluid rounded-3 border"
+        alt="Word Cloud Positif" style="max-height: 240px; object-fit: contain;">
+    </div>
+  </div>
+
+  <!-- WORD CLOUD NEGATIF -->
+  <div class="col-12 col-md-6 col-lg-4">
+    <div class="custom-card p-3 h-100 text-center">
+      <div class="card-header-clean text-start">
+        <h6 class="text-danger"><i class="bi bi-cloud-lightning-rain-fill me-2"></i>Word Cloud Sentimen Negatif</h6>
+      </div>
+      <img src="{{ url_for('static', filename='wordcloud/wordcloud_negatif.png') }}" class="img-fluid rounded-3 border"
+        alt="Word Cloud Negatif" style="max-height: 240px; object-fit: contain;">
+    </div>
+  </div>
+</div>
+
+<!-- ROW TABEL ULASAN NEGATIF & ULASAN TERBARU -->
+<div class="row g-4 mb-4">
+  <!-- TABEL ULASAN NEGATIF -->
+  <div class="col-12 col-lg-6">
+    <div class="custom-card p-0 overflow-hidden h-100">
+      <div class="p-3 border-bottom d-flex justify-content-between align-items-center bg-light">
+        <h6 class="fw-bold mb-0 text-danger"><i class="bi bi-exclamation-circle-fill me-2"></i>Tabel Ulasan Negatif</h6>
+        <span class="badge bg-danger-subtle text-danger border border-danger-subtle">{{ count_negatif }} Ulasan</span>
+      </div>
+      <div class="table-responsive" style="max-height: 380px;">
+        <table class="table-clean">
+          <thead>
+            <tr>
+              <th style="width: 130px;">Nama</th>
+              <th>Ulasan</th>
+              <th style="width: 90px;">Tanggal</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in table_negatif %}
+            <tr>
+              <td class="fw-semibold text-truncate small" style="max-width: 130px;" title="{{ r.nama }}">{{ r.nama }}
+              </td>
+              <td class="small text-secondary" style="max-width: 260px;">
+                <div class="text-truncate" title="{{ r.ulasan_asli }}">{{ r.ulasan_asli }}</div>
+              </td>
+              <td class="small text-muted">{{ r.tanggal[:10] if r.tanggal else '-' }}</td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="3" class="text-center py-4 text-muted small">Tidak ada ulasan negatif pada filter ini.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TABEL ULASAN TERBARU -->
+  <div class="col-12 col-lg-6">
+    <div class="custom-card p-0 overflow-hidden h-100">
+      <div class="p-3 border-bottom d-flex justify-content-between align-items-center bg-light">
+        <h6 class="fw-bold mb-0 text-primary"><i class="bi bi-clock-history me-2"></i>Ulasan Terbaru</h6>
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ total_reviews }}
+          Ulasan</span>
+      </div>
+      <div class="table-responsive" style="max-height: 380px;">
+        <table class="table-clean">
+          <thead>
+            <tr>
+              <th style="width: 130px;">Nama</th>
+              <th>Ulasan</th>
+              <th style="width: 90px;">Tanggal</th>
+              <th style="width: 80px;">Sentimen</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in table_terbaru %}
+            <tr>
+              <td class="fw-semibold text-truncate small" style="max-width: 130px;" title="{{ r.nama }}">{{ r.nama }}
+              </td>
+              <td class="small text-secondary" style="max-width: 220px;">
+                <div class="text-truncate" title="{{ r.ulasan_asli }}">{{ r.ulasan_asli }}</div>
+              </td>
+              <td class="small text-muted">{{ r.tanggal[:10] if r.tanggal else '-' }}</td>
+              <td>
+                {% if r.label_prediksi == 'Positif' %}
+                <span class="badge-positif small">Pos</span>
+                {% elif r.label_prediksi == 'Netral' %}
+                <span class="badge-netral small">Net</span>
+                {% elif r.label_prediksi == 'Negatif' %}
+                <span class="badge-negatif small">Neg</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="4" class="text-center py-4 text-muted small">Tidak ada ulasan pada filter ini.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if has_results %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    // 1. Donut Sentimen
+    const elSentiment = document.getElementById('donutSentimentChart');
+    if (elSentiment) {
+      const sentimentLabels = JSON.parse(elSentiment.dataset.labels || '[]');
+      const sentimentCounts = JSON.parse(elSentiment.dataset.counts || '[]');
+      new Chart(elSentiment.getContext('2d'), {
+        type: 'doughnut',
+        data: {
+          labels: sentimentLabels,
+          datasets: [{
+            data: sentimentCounts,
+            backgroundColor: ['#16a34a', '#ca8a04', '#dc2626'],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 10 } } }
+          },
+          cutout: '65%'
+        }
+      });
+    }
+
+    // 2. Donut Rating Bintang
+    const elStars = document.getElementById('donutStarsChart');
+    if (elStars) {
+      const starsLabels = JSON.parse(elStars.dataset.labels || '[]');
+      const starsCounts = JSON.parse(elStars.dataset.counts || '[]');
+      new Chart(elStars.getContext('2d'), {
+        type: 'doughnut',
+        data: {
+          labels: starsLabels,
+          datasets: [{
+            data: starsCounts,
+            backgroundColor: ['#ef4444', '#f97316', '#eab308', '#3b82f6', '#10b981'],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 10 } } }
+          },
+          cutout: '65%'
+        }
+      });
+    }
+
+    // 3. Line Chart Tren Review
+    const elTrend = document.getElementById('trendLineChart');
+    if (elTrend) {
+      const trendLabels = JSON.parse(elTrend.dataset.labels || '[]');
+      const trendCounts = JSON.parse(elTrend.dataset.counts || '[]');
+      new Chart(elTrend.getContext('2d'), {
+        type: 'line',
+        data: {
+          labels: trendLabels,
+          datasets: [{
+            label: 'Jumlah Review',
+            data: trendCounts,
+            borderColor: '#2563eb',
+            backgroundColor: 'rgba(37, 99, 235, 0.1)',
+            tension: 0.3,
+            fill: true,
+            pointRadius: 4,
+            pointBackgroundColor: '#1e40af'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+            x: { grid: { display: false }, ticks: { font: { size: 9 }, maxRotation: 45 } }
+          }
+        }
+      });
+    }
+
+    // 4. Bar Chart 5 Kata Bobot Tertinggi
+    const elBar = document.getElementById('top5BarChart');
+    if (elBar) {
+      const barLabels = JSON.parse(elBar.dataset.labels || '[]');
+      const barWeights = JSON.parse(elBar.dataset.weights || '[]');
+      new Chart(elBar.getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: barLabels,
+          datasets: [{
+            data: barWeights,
+            backgroundColor: '#1e40af',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            x: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+            y: { grid: { display: false }, ticks: { font: { weight: 'bold' } } }
+          }
+        }
+      });
+    }
+  });
+</script>
+{% endif %}
+{% endblock %}

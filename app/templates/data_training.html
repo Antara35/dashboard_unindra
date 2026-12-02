@@ -1,0 +1,313 @@
+{% extends "base.html" %}
+
+{% block title %}Data Training — Sistem Analisis Sentimen UNINDRA{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+  <div>
+    <span class="page-category-badge">MACHINE LEARNING</span>
+    <h1 class="page-title"><i class="bi bi-database me-2 text-primary"></i>Data Training</h1>
+    <p class="page-subtitle mb-0">Subset data ulasan berlabel yang digunakan untuk melatih model Support Vector Machine (SVM).</p>
+  </div>
+
+  <div class="d-flex gap-2 mt-2 mt-md-0">
+    <!-- TOMBOL 2: LATIH MODEL (PRD v2) -->
+    {% set can_train = latest_run and latest_run.status in ['data_siap', 'model_terlatih', 'selesai'] %}
+    <button type="button" class="btn btn-primary btn-sm rounded-3 px-3 fw-semibold" id="btnLatihModel"
+      {% if not can_train %}
+        disabled data-bs-toggle="tooltip" data-bs-placement="bottom" title="Jalankan Proses Data terlebih dahulu di menu Data Ulasan"
+      {% endif %}
+      style="background-color: #1e40af; border-color: #1e40af;">
+      <i class="bi bi-play-circle-fill me-1"></i> Latih Model
+    </button>
+  </div>
+</div>
+
+<!-- STATUS RUN ALERT -->
+{% if latest_run %}
+<div class="alert alert-light border rounded-3 p-3 mb-4 d-flex align-items-center justify-content-between shadow-sm">
+  <div class="d-flex align-items-center gap-2">
+    <i class="bi bi-check-circle-fill text-success fs-5"></i>
+    <div>
+      <span class="fw-bold">Status Run Aktif (ID #{{ latest_run.id }}):</span>
+      {% if latest_run.status == 'data_siap' %}
+        <span class="badge bg-primary ms-1">1. Data Siap</span>
+        <span class="text-muted ms-2 small">Data telah di-split 80:20 (Seed: {{ latest_run.seed }}). Klik tombol <b>Latih Model</b> di kanan atas.</span>
+      {% elif latest_run.status == 'model_terlatih' %}
+        <span class="badge bg-warning text-dark ms-1">2. Model Terlatih</span>
+        <span class="text-muted ms-2 small">Model SVM berhasil dilatih (Waktu latih: {{ latest_run.waktu_latih }}s). Model siap diuji.</span>
+      {% elif latest_run.status == 'selesai' %}
+        <span class="badge bg-success ms-1">3. Selesai</span>
+        <span class="text-muted ms-2 small">Model telah diuji dan menghasilkan akurasi {{ (latest_run.accuracy * 100)|round(2) }}%.</span>
+      {% endif %}
+    </div>
+  </div>
+  <div>
+    {% if latest_run.status == 'model_terlatih' %}
+      <a href="{{ url_for('klasifikasi.proses') }}" class="btn btn-primary btn-sm rounded-3 fw-semibold">
+        Lanjut ke Proses Klasifikasi <i class="bi bi-arrow-right ms-1"></i>
+      </a>
+    {% elif latest_run.status == 'selesai' %}
+      <a href="{{ url_for('klasifikasi.hasil') }}" class="btn btn-outline-primary btn-sm rounded-3 fw-semibold">
+        Lihat Hasil Klasifikasi <i class="bi bi-award ms-1"></i>
+      </a>
+    {% endif %}
+  </div>
+</div>
+{% else %}
+<div class="alert alert-warning border rounded-3 p-3 mb-4 shadow-sm">
+  <i class="bi bi-exclamation-circle me-1"></i>
+  Belum ada data latih yang diproses. Silakan buka menu <a href="{{ url_for('reviews.index') }}" class="fw-bold">Data Ulasan</a> dan klik tombol <b>Proses Data</b> terlebih dahulu.
+</div>
+{% endif %}
+
+<!-- 4 KARTU KPI (PERSIS SEPERTI SCREENSHOT DESAIN REFERENSI) -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-title">Total Data Training</div>
+      <div class="kpi-value">{{ total_train }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-title">Proporsi Terhadap Seluruh Data</div>
+      <div class="kpi-value text-primary">{{ ratio_pct }}%</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-title">Positif / Netral / Negatif</div>
+      <div class="kpi-value text-dark fs-4">
+        <span class="text-success">{{ train_dist.Positif }}</span> /
+        <span class="text-warning">{{ train_dist.Netral }}</span> /
+        <span class="text-danger">{{ train_dist.Negatif }}</span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="kpi-card justify-content-between p-3">
+      <div class="kpi-title mb-1">Rasio Default: 80% Latih : 20% Uji</div>
+      <form action="{{ url_for('klasifikasi.bagi_ulang_data') }}" method="POST" onsubmit="return confirm('Bagi ulang data secara acak? Run baru akan dibuat.');">
+        <button type="submit" class="btn btn-primary btn-sm w-100 rounded-3 py-1 fw-semibold" style="background-color: #2563eb;">
+          <i class="bi bi-shuffle me-1"></i> Bagi Ulang Data (Acak)
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- SEARCH BAR -->
+<div class="custom-card mb-3 p-3">
+  <form method="GET" action="{{ url_for('klasifikasi.data_training') }}" class="row g-2 align-items-center">
+    <div class="col-12 col-md-6">
+      <div class="input-group input-group-sm">
+        <span class="input-group-text bg-light text-muted"><i class="bi bi-search"></i></span>
+        <input type="text" class="form-control" name="search" value="{{ search }}" placeholder="Cari nama atau teks data latih...">
+      </div>
+    </div>
+    <div class="col-6 col-md-2">
+      <button type="submit" class="btn btn-primary btn-sm w-100">Cari</button>
+    </div>
+    <div class="col-6 col-md-2">
+      <a href="{{ url_for('klasifikasi.data_training') }}" class="btn btn-outline-secondary btn-sm w-100">Reset</a>
+    </div>
+  </form>
+</div>
+
+<!-- TABEL DATA LATIH -->
+<div class="custom-card p-0 overflow-hidden">
+  <div class="table-responsive">
+    <table class="table-clean">
+      <thead>
+        <tr>
+          <th style="width: 50px;">No</th>
+          <th style="width: 160px;">Nama</th>
+          <th style="width: 100px;">Kampus</th>
+          <th>Ulasan Asli</th>
+          <th>Ulasan Bersih (Final Text)</th>
+          <th style="width: 110px;">Label Latih</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if train_reviews %}
+          {% for rev, hk in train_reviews %}
+          <tr>
+            <td class="text-muted small">{{ (pagination.page - 1) * pagination.per_page + loop.index }}</td>
+            <td class="fw-semibold text-truncate" style="max-width: 160px;" title="{{ rev.nama }}">{{ rev.nama }}</td>
+            <td><span class="badge bg-light text-dark border">{{ rev.kampus }}</span></td>
+            <td class="small text-secondary" style="max-width: 250px;">
+              <div class="text-truncate" title="{{ rev.ulasan_asli }}">{{ rev.ulasan_asli }}</div>
+            </td>
+            <td class="small" style="max-width: 250px;">
+              <div class="text-truncate text-dark font-monospace" title="{{ rev.ulasan_bersih }}">{{ rev.ulasan_bersih }}</div>
+            </td>
+            <td>
+              {% if hk.label_aktual == 'Positif' %}
+                <span class="badge-positif">Positif</span>
+              {% elif hk.label_aktual == 'Netral' %}
+                <span class="badge-netral">Netral</span>
+              {% elif hk.label_aktual == 'Negatif' %}
+                <span class="badge-negatif">Negatif</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td colspan="6" class="text-center py-5 text-muted">
+              <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+              Belum ada data training. Jalankan Proses Data di menu Data Ulasan.
+            </td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if pagination and pagination.pages > 1 %}
+  <div class="p-3 border-top d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <small class="text-muted">
+      Menampilkan {{ (pagination.page - 1) * pagination.per_page + 1 }} - {{ [pagination.page * pagination.per_page, pagination.total]|min }} dari {{ pagination.total }} data latih
+    </small>
+    <nav>
+      <ul class="pagination pagination-sm mb-0">
+        <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+          <a class="page-link" href="{{ url_for('klasifikasi.data_training', page=pagination.prev_num, search=search) }}">Sebelumnya</a>
+        </li>
+        {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+          {% if p %}
+            <li class="page-item {% if p == pagination.page %}active{% endif %}">
+              <a class="page-link" href="{{ url_for('klasifikasi.data_training', page=p, search=search) }}">{{ p }}</a>
+            </li>
+          {% else %}
+            <li class="page-item disabled"><span class="page-link">…</span></li>
+          {% endif %}
+        {% endfor %}
+        <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+          <a class="page-link" href="{{ url_for('klasifikasi.data_training', page=pagination.next_num, search=search) }}">Selanjutnya</a>
+        </li>
+      </ul>
+    </nav>
+  </div>
+  {% endif %}
+</div>
+
+<!-- MODAL PROGRESS LATIH MODEL (TOMBOL 2) -->
+<div class="modal fade" id="modalLatihModel" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content rounded-4 border-0 shadow">
+      <div class="modal-header border-bottom">
+        <h6 class="modal-title fw-bold"><i class="bi bi-cpu-fill me-2 text-primary"></i>Pelatihan Model SVM</h6>
+      </div>
+      <div class="modal-body p-4">
+        <div id="latihRunning">
+          <p class="small text-muted mb-2" id="latihMessage">Menyiapkan ekstraksi fitur TF-IDF data latih...</p>
+          <div class="progress mb-2" style="height: 14px;">
+            <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary" id="latihBar" role="progressbar" style="width: 0%;">0%</div>
+          </div>
+          <small class="text-secondary fst-italic">Sesuai aturan PRD v2: TF-IDF di-fit HANYA pada data latih (mencegah data leakage).</small>
+        </div>
+
+        <div id="latihSuccess" class="d-none">
+          <div class="text-center mb-3">
+            <i class="bi bi-check-circle-fill text-success fs-1"></i>
+            <h6 class="fw-bold text-success mt-2">Model SVM Berhasil Dilatih!</h6>
+            <p class="text-muted small mb-3" id="latihSuccessDesc"></p>
+          </div>
+
+          <div class="card bg-light border-0 p-3 rounded-3 small">
+            <div class="row text-center g-2">
+              <div class="col-6">
+                <div class="p-2 bg-white rounded border">
+                  <small class="text-muted d-block">Jumlah Fitur TF-IDF</small>
+                  <span class="fw-bold fs-5 text-primary" id="resFeatures">0</span>
+                </div>
+              </div>
+              <div class="col-6">
+                <div class="p-2 bg-white rounded border">
+                  <small class="text-muted d-block">Waktu Pelatihan</small>
+                  <span class="fw-bold fs-5 text-success" id="resTime">0s</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer border-top bg-light">
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="btnCancelLatih" disabled>Menunggu...</button>
+        <a href="{{ url_for('klasifikasi.proses') }}" class="btn btn-primary btn-sm d-none fw-semibold" id="btnNextProses">
+          Lanjut ke Proses Klasifikasi <i class="bi bi-arrow-right ms-1"></i>
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const btnLatih = document.getElementById('btnLatihModel');
+  if (!btnLatih) return;
+
+  const modalEl = document.getElementById('modalLatihModel');
+  const modalLatih = new bootstrap.Modal(modalEl);
+
+  btnLatih.addEventListener('click', async function () {
+    document.getElementById('latihRunning').classList.remove('d-none');
+    document.getElementById('latihSuccess').classList.add('d-none');
+    document.getElementById('btnNextProses').classList.add('d-none');
+    document.getElementById('btnCancelLatih').classList.remove('d-none');
+    document.getElementById('latihBar').style.width = '0%';
+    document.getElementById('latihBar').textContent = '0%';
+    document.getElementById('latihMessage').textContent = 'Memulai proses pelatihan...';
+    modalLatih.show();
+
+    try {
+      const resp = await fetch('{{ url_for("klasifikasi.trigger_latih_model") }}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      const data = await resp.json();
+
+      if (!data.success) {
+        alert(data.message || 'Gagal memulai pelatihan.');
+        modalLatih.hide();
+        return;
+      }
+
+      pollTaskStatus(
+        data.task_id,
+        (st) => {
+          document.getElementById('latihBar').style.width = st.percent + '%';
+          document.getElementById('latihBar').textContent = st.percent + '%';
+          document.getElementById('latihMessage').textContent = st.message;
+        },
+        (st) => {
+          document.getElementById('latihRunning').classList.add('d-none');
+          document.getElementById('latihSuccess').classList.remove('d-none');
+          document.getElementById('btnCancelLatih').classList.add('d-none');
+          document.getElementById('btnNextProses').classList.remove('d-none');
+
+          if (st.result) {
+            document.getElementById('resFeatures').textContent = st.result.n_features;
+            document.getElementById('resTime').textContent = st.result.train_time + 's';
+            document.getElementById('latihSuccessDesc').textContent = 
+              `Model SVM (Kernel Linear, Balanced) berhasil dilatih pada ${st.result.n_train} data latih. Model disimpan sebagai ${st.result.model_file}.`;
+          }
+        },
+        (st) => {
+          alert('Terjadi kesalahan: ' + (st.error || st.message));
+          modalLatih.hide();
+        }
+      );
+
+    } catch (e) {
+      alert('Koneksi gagal: ' + e);
+      modalLatih.hide();
+    }
+  });
+});
+</script>
+{% endblock %}
