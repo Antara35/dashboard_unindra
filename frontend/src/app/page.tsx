@@ -422,7 +422,7 @@ export default function DashboardPage() {
           {(data.wordcloud?.positif || data.wordcloud?.negatif) && (
             <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               {data.wordcloud?.positif && (
-                <div className="bg-white border border-[#dce1e8] rounded-lg p-5">
+                <div className="bg-white border border-[#dce1e8] rounded-lg py-4 px-[15px]">
                   <h2 className="text-sm font-bold text-[#0f172a] mb-3">
                     Word Cloud Sentimen Positif
                   </h2>
@@ -436,7 +436,7 @@ export default function DashboardPage() {
                 </div>
               )}
               {data.wordcloud?.negatif && (
-                <div className="bg-white border border-[#dce1e8] rounded-lg p-5">
+                <div className="bg-white border border-[#dce1e8] rounded-lg py-4 px-[15px]">
                   <h2 className="text-sm font-bold text-[#0f172a] mb-3">
                     Word Cloud Sentimen Negatif
                   </h2>
